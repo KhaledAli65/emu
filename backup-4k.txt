@@ -1,11 +1,12 @@
 *****|Welcome|***** https://khaledali.com
 ===KhaledAli_Novaler_4K_online_flash=== https://khaledali.com
 ====|||KhaledAli_Backup|||==== https://khaledali.com 
-01_Openbh_6.0.005_07_11_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openbh-6.0.005-novaler4k_07112026.zip
-02_OpenVIX_6.9.006_07_11_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openvix-6.9.006-novaler4k_07112026.zip
-03_Egami_11.0_R23_07_11_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/egami-11.0-r23-novaler4k-07112026.zip
-04_OpenATV_8.1.BETA_07_10_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openatv-8.1.0.beta-novaler4k-07112026.zip
-05_PurE2_7.6_07_11_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/PurE2-7.6-novaler4k-07112026.zip
+01_HDSatelite_0.8.0_Exclusive_05_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/hdsatelit-0.8.0-novaler4k-05122026.zip
+02_Openbh_6.0.005_07_11_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openbh-6.0.005-novaler4k_07112026.zip
+03_OpenVIX_6.9.006_07_11_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openvix-6.9.006-novaler4k_07112026.zip
+04_Egami_11.0_R23_07_11_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/egami-11.0-r23-novaler4k-07112026.zip
+05_OpenATV_8.1.BETA_07_10_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openatv-8.1.0.beta-novaler4k-07112026.zip
+06_PurE2_7.6_07_11_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/PurE2-7.6-novaler4k-07112026.zip
 ===||||Novaler_4K_BOOT_5|||=== https://khaledali.com
 01_Openpli_9.0_BOOT_5 https://www.novaler.com/uploads/enigma/boot5/openpli-develop-multibox-boot5.zip
 ===|||Novaler_4K_Android|||=== https://khaledali.com
