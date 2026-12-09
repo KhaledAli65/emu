@@ -3,7 +3,9 @@
 
 import os
 import json
+import shutil
 import subprocess
+from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
 
@@ -20,6 +22,9 @@ TOOLS_URLS = {
     "picon_int": "https://github.com/KhaledAli65/Channels/releases/download/Toolscript/TOOL-KhaledSNP_internal.sh",
     "epg": "https://github.com/KhaledAli65/Channels/releases/download/Toolscript/TOOL-KhaledEpg.sh",
 }
+
+# مسار حفظ الاسكرين شوت الكامل (قوائم + صورة القناة)
+SCREENSHOT_DIR = "/media/hdd/screen_shots"
 
 # مسارات ملفات الإعدادات
 PATH_CCCAM_ETC    = "/etc/CCcam.cfg"
@@ -150,6 +155,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .btn-emerald { background: linear-gradient(135deg, #059669, #047857); }
   .btn-sky     { background: linear-gradient(135deg, #0ea5e9, #0284c7); }
   .btn-violet  { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+  .btn-gold    { background: linear-gradient(135deg, #eab308, #ca8a04); }
 
   .form-grid {
     display: grid;
@@ -251,10 +257,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- قسم القنوات والبيكونات والـ EPG -->
+  <!-- قسم القنوات والبيكونات والـ EPG والاسكرين شوت -->
   <div class="card">
     <div class="card-title">
-      <span>📡 القنوات والبيكونات ودليل البرامج</span>
+      <span>📡 القنوات والبيكونات ودليل البرامج والاسكرين شوت</span>
       <span class="badge">Cloud&amp;more Tools</span>
     </div>
     <div class="tools-grid">
@@ -269,6 +275,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </button>
       <button class="btn btn-rose" onclick="runTool('epg', 'دليل البرامج الالكترونى')">
         <span>🗓️ دليل البرامج الالكترونى</span>
+      </button>
+      <button class="btn btn-gold" onclick="takeFullScreenshot()">
+        <span>📸 اسكرين شوت كامل</span>
       </button>
     </div>
   </div>
@@ -422,6 +431,23 @@ HTML_PAGE = r"""<!DOCTYPE html>
     setButtonsDisabled(false);
   }
 
+  async function takeFullScreenshot() {
+    setButtonsDisabled(true);
+    log('📸 جاري التقاط اسكرين شوت كامل (القوائم + صورة القناة)...');
+    try {
+      const res = await fetch('/api/screenshot', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({})
+      });
+      const data = await res.json();
+      log(data.output);
+    } catch (e) {
+      log('❌ خطأ أثناء التقاط الاسكرين شوت: ' + e);
+    }
+    setButtonsDisabled(false);
+  }
+
   async function saveSub(target) {
     const host = document.getElementById('host').value.trim();
     const port = document.getElementById('port').value.trim();
@@ -507,7 +533,7 @@ class EmuWebHandler(BaseHTTPRequestHandler):
         content_len = int(self.headers.get("Content-Length", 0))
         body = self.rfile.read(content_len).decode("utf-8")
         try:
-            payload = json.loads(body)
+            payload = json.loads(body) if body else {}
         except Exception:
             self._send_json({"output": "❌ بيانات غير صالحة"}, 400)
             return
@@ -546,6 +572,9 @@ class EmuWebHandler(BaseHTTPRequestHandler):
                 self._send_json({"output": f"⚠️ انتهت مهلة تنفيذ ({tool_label})."})
             except Exception as e:
                 self._send_json({"output": f"❌ حدث خطأ أثناء تنفيذ ({tool_label}):\n{str(e)}"})
+
+        elif self.path == "/api/screenshot":
+            self._send_json({"output": self._capture_full_screenshot()})
 
         elif self.path == "/api/save":
             target = payload.get("target")
@@ -625,6 +654,53 @@ class EmuWebHandler(BaseHTTPRequestHandler):
                 self._send_json({"output": f"❌ خطأ أثناء التنفيذ:\n{str(e)}", "cwd": CURRENT_CWD})
         else:
             self.send_error(404)
+
+    def _capture_full_screenshot(self):
+        try:
+            os.makedirs(SCREENSHOT_DIR, exist_ok=True)
+        except Exception as e:
+            return f"❌ تعذر إنشاء مجلد الحفظ {SCREENSHOT_DIR}:\n{str(e)}"
+
+        stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        out_png = os.path.join(SCREENSHOT_DIR, f"screenshot_{stamp}.png")
+
+        # البحث عن أداة grab المتاحة على الرسيفر
+        grab_bin = shutil.which("grab")
+        if not grab_bin:
+            for candidate in ("/usr/bin/grab", "/bin/grab", "/usr/bin/aio-grab"):
+                if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+                    grab_bin = candidate
+                    break
+
+        if not grab_bin:
+            return (
+                "❌ أداة التقاط الشاشة (grab) غير مثبتة على هذا الرسيفر.\n"
+                "يمكنك تثبيتها عبر التيرمنال بالأمر: opkg update && opkg install grab"
+            )
+
+        # grab بدون -v وبدون -o يلتقط القوائم (OSD) مع صورة القناة (Video) بصيغة PNG
+        cmd = f'"{grab_bin}" "{out_png}"'
+        try:
+            proc = subprocess.run(
+                cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30
+            )
+            if os.path.isfile(out_png) and os.path.getsize(out_png) > 0:
+                size_kb = round(os.path.getsize(out_png) / 1024, 1)
+                extra = f"\nتفاصيل الأداة: {proc.stdout.strip()}" if proc.stdout and proc.stdout.strip() else ""
+                return (
+                    f"✅ تم حفظ الاسكرين شوت الكامل (قوائم + صورة القناة) بنجاح!\n"
+                    f"📁 المسار: {out_png}\n"
+                    f"📦 الحجم: {size_kb} KB{extra}"
+                )
+            else:
+                if os.path.isfile(out_png):
+                    os.remove(out_png)
+                details = proc.stdout.strip() if proc.stdout else "لم يتم إنشاء ملف الصورة."
+                return f"❌ فشل التقاط الاسكرين شوت:\n{details}"
+        except subprocess.TimeoutExpired:
+            return "⚠️ انتهت مهلة التقاط الاسكرين شوت."
+        except Exception as e:
+            return f"❌ خطأ أثناء التقاط الاسكرين شوت:\n{str(e)}"
 
     def _write_file(self, filepath, content, append=False):
         folder = os.path.dirname(filepath)
