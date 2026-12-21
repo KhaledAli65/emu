@@ -2,9 +2,9 @@
 ===KhaledAli_Novaler_4K_online_flash=== https://khaledali.com
 ====|||KhaledAli_Backup|||==== https://khaledali.com 
 01_OpenATV_8.0.1_21_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openatv-8.0.1-novaler4k-21122026.zip
-01_Openbh_6.0.005_07_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openbh-6.0.005-novaler4k_07122026.zip
-02_OpenSPA_8.7.003_07_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openspa-8.7.003-novaler4k-07122026.zip
-03_Egami_11.0_R23_07_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/egami-11.0-r23-novaler4k-07122026.zip
+02_Openbh_6.0.005_07_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openbh-6.0.005-novaler4k_07122026.zip
+03_OpenSPA_8.7.003_07_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/openspa-8.7.003-novaler4k-07122026.zip
+04_Egami_11.0_R23_07_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/egami-11.0-r23-novaler4k-07122026.zip
 05_PurE2_7.6_07_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/PurE2-7.6-novaler4k_07122026.zip
 06_HDSatelite_0.8.0_Exclusive_05_12_2026 https://gh-proxy.com/https://github.com/KhaledAli65/books/releases/download/Novaler4k/hdsatelit-0.8.0-novaler4k-05122026.zip
 ===||||Novaler_4K_BOOT_5|||=== https://khaledali.com
