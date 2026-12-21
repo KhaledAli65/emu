@@ -5,6 +5,8 @@ import os
 import json
 import shutil
 import subprocess
+import urllib.request
+import urllib.parse
 from datetime import datetime
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
@@ -34,6 +36,44 @@ PATH_OSCAM_SERVER = "/etc/tuxbox/config/oscam.server"
 
 # تتبع المسار الحالي للتيرمنال داخل الجلسة
 CURRENT_CWD = "/home/root" if os.path.exists("/home/root") else "/"
+
+# أكواد أزرار Enigma2 RC القياسية (OpenWebIf / rcinput)
+RC_CODES = {
+    "POWER": 116,
+    "MENU": 139,
+    "INFO": 358,
+    "EPG": 365,
+    "EXIT": 174,
+    "UP": 103,
+    "DOWN": 108,
+    "LEFT": 105,
+    "RIGHT": 106,
+    "OK": 352,
+    "CH_UP": 402,
+    "CH_DOWN": 403,
+    "VOL_UP": 115,
+    "VOL_DOWN": 114,
+    "MUTE": 113,
+    "RED": 398,
+    "GREEN": 399,
+    "YELLOW": 400,
+    "BLUE": 401,
+    "PLAYPAUSE": 164,
+    "STOP": 128,
+    "RECORD": 167,
+    "REWIND": 168,
+    "FASTFORWARD": 208,
+    "0": 11,
+    "1": 2,
+    "2": 3,
+    "3": 4,
+    "4": 5,
+    "5": 6,
+    "6": 7,
+    "7": 8,
+    "8": 9,
+    "9": 10,
+}
 # ==========================================================
 
 HTML_PAGE = r"""<!DOCTYPE html>
@@ -70,7 +110,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   }
 
   .container {
-    max-width: 920px;
+    max-width: 940px;
     margin: 0 auto;
   }
 
@@ -131,7 +171,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     font-weight: 600;
     color: #fff;
     cursor: pointer;
-    transition: all 0.25s ease;
+    transition: all 0.2s ease;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -156,6 +196,74 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .btn-sky     { background: linear-gradient(135deg, #0ea5e9, #0284c7); }
   .btn-violet  { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
   .btn-gold    { background: linear-gradient(135deg, #eab308, #ca8a04); }
+
+  /* تنسيق الريموت كنترول الكامل */
+  .remote-wrapper {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 18px;
+    align-items: start;
+  }
+
+  .rc-panel {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 15px;
+  }
+
+  .rc-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .rc-row:last-child { margin-bottom: 0; }
+
+  .rc-btn {
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 11px 6px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #f8fafc;
+    background: #1e293b;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    user-select: none;
+  }
+
+  .rc-btn:hover { background: #334155; transform: translateY(-1px); }
+  .rc-btn:active { transform: scale(0.95); filter: brightness(1.25); }
+
+  .rc-power  { background: #991b1b; border-color: #ef4444; }
+  .rc-power:hover { background: #b91c1c; }
+  .rc-ok     { background: #2563eb; border-color: #60a5fa; font-size: 1rem; }
+  .rc-ok:hover { background: #1d4ed8; }
+  .rc-red    { background: #dc2626; border-color: #f87171; }
+  .rc-green  { background: #16a34a; border-color: #4ade80; }
+  .rc-yellow { background: #ca8a04; border-color: #facc15; color: #fff; }
+  .rc-blue   { background: #2563eb; border-color: #60a5fa; }
+
+  .rc-dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 10px 0;
+  }
+
+  .rc-spacer { visibility: hidden; }
+
+  .rc-numpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
 
   .form-grid {
     display: grid;
@@ -241,6 +349,87 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <p>خدمات متكاملة</p>
   </div>
 
+  <!-- قسم الريموت كنترول الكامل -->
+  <div class="card">
+    <div class="card-title">
+      <span>🎮 ريموت كنترول كامل (Enigma2 Remote)</span>
+      <span class="badge">تحكم فوري</span>
+    </div>
+
+    <div class="remote-wrapper">
+      <!-- العمود الأول: الطاقة، التنقل، الأسهم، OK، القنوات والصوت -->
+      <div class="rc-panel">
+        <div class="rc-row">
+          <button type="button" class="rc-btn rc-power" onclick="sendRcKey('POWER', 'Power')">⏻ Power</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('MENU', 'Menu')">☰ Menu</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('EXIT', 'Exit')">↩ Exit</button>
+        </div>
+
+        <div class="rc-row">
+          <button type="button" class="rc-btn" onclick="sendRcKey('INFO', 'Info')">ℹ Info</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('EPG', 'EPG')">📅 EPG</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('MUTE', 'Mute')">🔇 Mute</button>
+        </div>
+
+        <div class="rc-dpad">
+          <span class="rc-spacer"></span>
+          <button type="button" class="rc-btn" onclick="sendRcKey('UP', 'Up')">▲</button>
+          <span class="rc-spacer"></span>
+
+          <button type="button" class="rc-btn" onclick="sendRcKey('LEFT', 'Left')">◀</button>
+          <button type="button" class="rc-btn rc-ok" onclick="sendRcKey('OK', 'OK')">OK</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('RIGHT', 'Right')">▶</button>
+
+          <span class="rc-spacer"></span>
+          <button type="button" class="rc-btn" onclick="sendRcKey('DOWN', 'Down')">▼</button>
+          <span class="rc-spacer"></span>
+        </div>
+
+        <div class="rc-row">
+          <button type="button" class="rc-btn" onclick="sendRcKey('CH_UP', 'CH+')">CH +</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('CH_DOWN', 'CH-')">CH -</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('VOL_UP', 'VOL+')">VOL +</button>
+        </div>
+        <div class="rc-row">
+          <button type="button" class="rc-btn" onclick="sendRcKey('VOL_DOWN', 'VOL-')">VOL -</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('PLAYPAUSE', 'Play/Pause')">⏯ Play</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('STOP', 'Stop')">⏹ Stop</button>
+        </div>
+      </div>
+
+      <!-- العمود الثاني: الأزرار الملونة والوسائط والأرقام -->
+      <div class="rc-panel">
+        <div class="rc-row" style="grid-template-columns: repeat(4, 1fr);">
+          <button type="button" class="rc-btn rc-red" onclick="sendRcKey('RED', 'Red')">Red</button>
+          <button type="button" class="rc-btn rc-green" onclick="sendRcKey('GREEN', 'Green')">Green</button>
+          <button type="button" class="rc-btn rc-yellow" onclick="sendRcKey('YELLOW', 'Yellow')">Yellow</button>
+          <button type="button" class="rc-btn rc-blue" onclick="sendRcKey('BLUE', 'Blue')">Blue</button>
+        </div>
+
+        <div class="rc-row">
+          <button type="button" class="rc-btn" onclick="sendRcKey('REWIND', 'Rewind')">⏪ Rew</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('RECORD', 'Record')">⏺ Rec</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('FASTFORWARD', 'Forward')">⏩ Fwd</button>
+        </div>
+
+        <div class="rc-numpad">
+          <button type="button" class="rc-btn" onclick="sendRcKey('1', '1')">1</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('2', '2')">2</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('3', '3')">3</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('4', '4')">4</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('5', '5')">5</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('6', '6')">6</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('7', '7')">7</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('8', '8')">8</button>
+          <button type="button" class="rc-btn" onclick="sendRcKey('9', '9')">9</button>
+          <span class="rc-spacer"></span>
+          <button type="button" class="rc-btn" onclick="sendRcKey('0', '0')">0</button>
+          <span class="rc-spacer"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- قسم تثبيت الإيموهات -->
   <div class="card">
     <div class="card-title">
@@ -248,10 +437,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <span class="badge">تثبيت تلقائي</span>
     </div>
     <div class="emu-grid">
-      <button class="btn btn-oscam" onclick="installEmu('oscam')">
+      <button type="button" class="btn btn-oscam" onclick="installEmu('oscam')">
         <span>⚡ تثبيت إيمو OSCam</span>
       </button>
-      <button class="btn btn-ncam" onclick="installEmu('ncam')">
+      <button type="button" class="btn btn-ncam" onclick="installEmu('ncam')">
         <span>🔥 تثبيت إيمو NCam</span>
       </button>
     </div>
@@ -264,19 +453,19 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <span class="badge">Cloud&amp;more Tools</span>
     </div>
     <div class="tools-grid">
-      <button class="btn btn-sky" onclick="runTool('channels', 'تحديث ملف القنوات')">
+      <button type="button" class="btn btn-sky" onclick="runTool('channels', 'تحديث ملف القنوات')">
         <span>📺 تحديث ملف القنوات</span>
       </button>
-      <button class="btn btn-emerald" onclick="runTool('picon_ext', 'تحديث بيكونات خارجى')">
+      <button type="button" class="btn btn-emerald" onclick="runTool('picon_ext', 'تحديث بيكونات خارجى')">
         <span>💾 تحديث بيكونات خارجى</span>
       </button>
-      <button class="btn btn-violet" onclick="runTool('picon_int', 'تحديث بيكونات داخلى')">
+      <button type="button" class="btn btn-violet" onclick="runTool('picon_int', 'تحديث بيكونات داخلى')">
         <span>🖼️ تحديث بيكونات داخلى</span>
       </button>
-      <button class="btn btn-rose" onclick="runTool('epg', 'دليل البرامج الالكترونى')">
+      <button type="button" class="btn btn-rose" onclick="runTool('epg', 'دليل البرامج الالكترونى')">
         <span>🗓️ دليل البرامج الالكترونى</span>
       </button>
-      <button class="btn btn-gold" onclick="takeFullScreenshot()">
+      <button type="button" class="btn btn-gold" onclick="takeFullScreenshot()">
         <span>📸 اسكرين شوت كامل</span>
       </button>
     </div>
@@ -314,16 +503,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
 
     <div class="actions-grid">
-      <button class="btn btn-green" onclick="saveSub('cccam_etc')">
+      <button type="button" class="btn btn-green" onclick="saveSub('cccam_etc')">
         <span>📄 حفظ في /etc/CCcam.cfg</span>
       </button>
-      <button class="btn btn-teal" onclick="saveSub('cccam_tuxbox')">
+      <button type="button" class="btn btn-teal" onclick="saveSub('cccam_tuxbox')">
         <span>📂 حفظ في /etc/tuxbox/config/CCcam.cfg</span>
       </button>
-      <button class="btn btn-indigo" onclick="saveSub('ncam_server')">
+      <button type="button" class="btn btn-indigo" onclick="saveSub('ncam_server')">
         <span>🟣 كتابة ريدر في ncam.server</span>
       </button>
-      <button class="btn btn-amber" onclick="saveSub('oscam_server')">
+      <button type="button" class="btn btn-amber" onclick="saveSub('oscam_server')">
         <span>🟠 كتابة ريدر في oscam.server</span>
       </button>
     </div>
@@ -342,10 +531,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
 
     <div class="term-controls">
-      <button class="btn btn-cyan" onclick="runShellCmd()">
+      <button type="button" class="btn btn-cyan" onclick="runShellCmd()">
         <span>▶️ تنفيذ الأمر</span>
       </button>
-      <button class="btn btn-gray" onclick="clearConsole()">
+      <button type="button" class="btn btn-gray" onclick="clearConsole()">
         <span>🧹 مسح السجل</span>
       </button>
     </div>
@@ -395,6 +584,20 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
   function setButtonsDisabled(state) {
     document.querySelectorAll('.btn').forEach(b => b.disabled = state);
+  }
+
+  async function sendRcKey(keyName, label) {
+    try {
+      const res = await fetch('/api/remote', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ key: keyName })
+      });
+      const data = await res.json();
+      log(`🎮 [${label}] -> ${data.status || data.output}`, true);
+    } catch (e) {
+      log(`❌ خطأ في إرسال زر (${label}): ${e}`, true);
+    }
   }
 
   async function installEmu(type) {
@@ -538,7 +741,15 @@ class EmuWebHandler(BaseHTTPRequestHandler):
             self._send_json({"output": "❌ بيانات غير صالحة"}, 400)
             return
 
-        if self.path == "/api/install":
+        if self.path == "/api/remote":
+            key_name = (payload.get("key") or "").upper()
+            code = RC_CODES.get(key_name)
+            if code is None:
+                self._send_json({"output": "❌ زر غير معروف."}, 400)
+                return
+            self._send_json(self._send_remote_key(key_name, code))
+
+        elif self.path == "/api/install":
             emu = payload.get("emu")
             url = OSCAM_SCRIPT_URL if emu == "oscam" else NCAM_SCRIPT_URL
             cmd = f'wget -qO- "{url}" | sh'
@@ -655,6 +866,36 @@ class EmuWebHandler(BaseHTTPRequestHandler):
         else:
             self.send_error(404)
 
+    def _send_remote_key(self, key_name, code):
+        # 1) محاولة الإرسال عبر واجهة Enigma2 المحلية (OpenWebIf)
+        for web_port in (80, 8080):
+            url = f"http://127.0.0.1:{web_port}/web/remotecontrol?{urllib.parse.urlencode({'command': code})}"
+            try:
+                with urllib.request.urlopen(url, timeout=2.5) as resp:
+                    xml_text = resp.read().decode("utf-8", errors="ignore")
+                    if "True" in xml_text or resp.status == 200:
+                        return {"status": f"تم إرسال الأمر (code={code}) عبر OpenWebIf:{web_port}", "output": f"RC {key_name} ({code}) sent via OpenWebIf:{web_port}"}
+            except Exception:
+                continue
+
+        # 2) بديل عبر أداة evtest إذا كانت مثبتة على الرسيفر
+        evtest_bin = shutil.which("evtest")
+        if evtest_bin and os.path.exists("/dev/input/event0"):
+            try:
+                proc = subprocess.run(
+                    f'"{evtest_bin}" /dev/input/event0 1 {code} 1 ; "{evtest_bin}" /dev/input/event0 1 {code} 0',
+                    shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=3
+                )
+                if proc.returncode == 0:
+                    return {"status": f"تم إرسال الأمر (code={code}) عبر evtest", "output": f"RC {key_name} ({code}) sent via evtest"}
+            except Exception:
+                pass
+
+        return {
+            "status": "تعذر الإرسال (تأكد من تفعيل OpenWebIf على البورت 80 أو توفر evtest)",
+            "output": f"❌ فشل إرسال الزر {key_name} ({code}). تأكد من عمل OpenWebIf على 127.0.0.1:80."
+        }
+
     def _capture_full_screenshot(self):
         try:
             os.makedirs(SCREENSHOT_DIR, exist_ok=True)
@@ -664,7 +905,6 @@ class EmuWebHandler(BaseHTTPRequestHandler):
         stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         out_png = os.path.join(SCREENSHOT_DIR, f"screenshot_{stamp}.png")
 
-        # البحث عن أداة grab المتاحة على الرسيفر
         grab_bin = shutil.which("grab")
         if not grab_bin:
             for candidate in ("/usr/bin/grab", "/bin/grab", "/usr/bin/aio-grab"):
@@ -678,7 +918,6 @@ class EmuWebHandler(BaseHTTPRequestHandler):
                 "يمكنك تثبيتها عبر التيرمنال بالأمر: opkg update && opkg install grab"
             )
 
-        # grab بدون -v وبدون -o يلتقط القوائم (OSD) مع صورة القناة (Video) بصيغة PNG
         cmd = f'"{grab_bin}" "{out_png}"'
         try:
             proc = subprocess.run(
@@ -717,3 +956,4 @@ if __name__ == "__main__":
         server.serve_forever()
     except KeyboardInterrupt:
         server.server_close()
+
